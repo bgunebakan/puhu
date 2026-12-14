@@ -344,6 +344,99 @@ class TestImage:
         assert no_dither.size == (50, 50)
 
 
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover
+    np = None
+
+
+@pytest.mark.skipif(np is None, reason="numpy not installed")
+class TestFromArray:
+    """Test cases for Image.fromarray."""
+
+    @pytest.mark.parametrize(
+        "channels,mode", [(None, "L"), (1, "L"), (2, "LA"), (3, "RGB"), (4, "RGBA")]
+    )
+    def test_roundtrip(self, channels, mode):
+        shape = (4, 3) if channels is None else (4, 3, channels)
+        arr = np.arange(np.prod(shape), dtype=np.uint8).reshape(shape)
+        img = Image.fromarray(arr)
+        assert img.size == (3, 4)  # (width, height)
+        assert img.mode == mode
+        assert img.to_bytes() == arr.tobytes()
+
+    def test_non_contiguous(self):
+        arr = np.arange(4 * 6 * 3, dtype=np.uint8).reshape(4, 6, 3)
+        view = arr[:, ::2]
+        assert not view.flags["C_CONTIGUOUS"]
+        img = Image.fromarray(view)
+        assert img.size == (3, 4)
+        assert img.to_bytes() == np.ascontiguousarray(view).tobytes()
+
+    def test_transposed(self):
+        arr = np.arange(12, dtype=np.uint8).reshape(3, 4)
+        img = Image.fromarray(arr.T)
+        assert img.size == (3, 4)
+        assert img.to_bytes() == np.ascontiguousarray(arr.T).tobytes()
+
+    def test_copies_data(self):
+        arr = np.zeros((2, 2), dtype=np.uint8)
+        img = Image.fromarray(arr)
+        arr[:] = 255
+        assert img.to_bytes() == bytes(4)
+
+    def test_matching_mode(self):
+        arr = np.zeros((4, 3, 3), dtype=np.uint8)
+        assert Image.fromarray(arr, mode="RGB").mode == "RGB"
+
+    def test_module_level(self):
+        from puhu import fromarray
+
+        img = fromarray(np.zeros((2, 5, 4), dtype=np.uint8))
+        assert img.size == (5, 2)
+        assert img.mode == "RGBA"
+
+    def test_mismatched_mode(self):
+        with pytest.raises(ValueError, match="does not match"):
+            Image.fromarray(np.zeros((4, 3, 3), dtype=np.uint8), mode="RGBA")
+
+    def test_unsupported_mode(self):
+        with pytest.raises(ValueError):
+            Image.fromarray(np.zeros((4, 3), dtype=np.uint8), mode="I")
+
+    @pytest.mark.parametrize(
+        "dtype", [np and np.float32, np and np.uint16, np and np.bool_]
+    )
+    def test_wrong_dtype(self, dtype):
+        with pytest.raises(TypeError, match="uint8"):
+            Image.fromarray(np.zeros((4, 3), dtype=dtype))
+
+    @pytest.mark.parametrize("shape", [(4,), (2, 3, 4, 1)])
+    def test_wrong_ndim(self, shape):
+        with pytest.raises(ValueError, match="2D or 3D"):
+            Image.fromarray(np.zeros(shape, dtype=np.uint8))
+
+    def test_too_many_channels(self):
+        with pytest.raises(ValueError, match="channels"):
+            Image.fromarray(np.zeros((4, 3, 5), dtype=np.uint8))
+
+    @pytest.mark.parametrize("shape", [(0, 3), (3, 0), (0, 0, 3)])
+    def test_empty(self, shape):
+        with pytest.raises(ValueError, match="greater than 0"):
+            Image.fromarray(np.zeros(shape, dtype=np.uint8))
+
+    def test_not_an_array(self):
+        with pytest.raises(TypeError, match="__array_interface__"):
+            Image.fromarray([[0, 1], [2, 3]])
+
+    def test_missing_tobytes(self):
+        class Fake:
+            __array_interface__ = {"shape": (1, 1), "typestr": "|u1", "version": 3}
+
+        with pytest.raises(TypeError, match="tobytes"):
+            Image.fromarray(Fake())
+
+
 class TestErrorHandling:
     """Test error handling and edge cases."""
 
