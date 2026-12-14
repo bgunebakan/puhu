@@ -9,7 +9,6 @@ Areas Where Help is Needed
 1. **High Priority Features**
 
    - ``paste()`` - Paste images onto other images
-   - ``fromarray()`` - NumPy array integration
    - ``split()`` - Split image into color bands
 
 2. **Performance Optimization**
