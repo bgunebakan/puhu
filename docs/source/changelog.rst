@@ -6,6 +6,18 @@ All notable changes to Puhu will be documented here.
 The format is based on `Keep a Changelog <https://keepachangelog.com/>`_.
 
 
+Unreleased
+----------
+
+**Added**
+
+- ``fromarray()`` (also ``Image.fromarray()``) — create an image from a NumPy array or any
+  object exposing ``__array_interface__``:
+- Supports ``uint8`` arrays of shape ``(H, W)`` / ``(H, W, 1)`` (L), ``(H, W, 2)`` (LA),
+  ``(H, W, 3)`` (RGB) and ``(H, W, 4)`` (RGBA)
+- Non-contiguous arrays (slices, transposes) are supported; pixel data is copied
+- NumPy is not a runtime dependency
+
 Version 0.4.1
 -------------
 
@@ -116,7 +128,6 @@ Planned for Next Release
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 - ``merge()`` for combining bands back into a multi-channel image
-- ``fromarray()`` for NumPy integration
 - ``getpixel()`` / ``putpixel()`` for direct pixel access
 - Additional image modes
 

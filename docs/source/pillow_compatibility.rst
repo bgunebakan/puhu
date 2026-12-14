@@ -18,6 +18,7 @@ Core Functions
 
 - ``Image.open()`` - Open images from files or bytes
 - ``Image.new()`` - Create new images
+- ``Image.fromarray()`` - Create images from NumPy arrays (``uint8`` only: modes L, LA, RGB, RGBA)
 - ``Image.save()`` - Save images to files
 
 Image Operations
@@ -78,7 +79,6 @@ High Priority
 **In Development**
 
 - ``merge()`` - Merge bands into a new image
-- ``fromarray()`` - Create from NumPy arrays
 - ``tobytes()`` / ``frombytes()`` - Byte conversion (partially available via ``to_bytes()``)
 
 Medium Priority

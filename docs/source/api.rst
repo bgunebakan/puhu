@@ -51,6 +51,44 @@ Core Functions
        img = puhu.new("L", (800, 600), 128)
 
 
+.. py:function:: puhu.fromarray(obj, mode=None)
+
+   Create an image from an object exporting the array interface, such as a
+   NumPy array. Also available as ``puhu.Image.fromarray``. The pixel data is
+   copied, so later changes to the array do not affect the image. NumPy is not
+   a dependency of puhu; any object with ``__array_interface__`` and
+   ``tobytes()`` works.
+
+   The mode is inferred from the array's shape:
+
+   =================  ========
+   Shape              Mode
+   =================  ========
+   ``(H, W)``         ``L``
+   ``(H, W, 1)``      ``L``
+   ``(H, W, 2)``      ``LA``
+   ``(H, W, 3)``      ``RGB``
+   ``(H, W, 4)``      ``RGBA``
+   =================  ========
+
+   :param obj: A ``uint8`` array of one of the shapes above. Non-contiguous arrays (slices, transposes) are supported.
+   :param mode: Optional. Must match the mode implied by the shape; accepted for Pillow compatibility.
+   :type mode: str or None
+   :return: An Image object
+   :rtype: Image
+   :raises TypeError: If ``obj`` does not expose the array interface, or its dtype is not ``uint8``
+   :raises ValueError: If the shape is unsupported or empty, or ``mode`` does not match the shape
+
+   Example::
+
+       import numpy as np
+
+       arr = np.zeros((600, 800, 3), dtype=np.uint8)
+       img = puhu.fromarray(arr)
+       img.size  # (800, 600)
+       img.mode  # "RGB"
+
+
 Image Class
 -----------
 

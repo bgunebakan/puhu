@@ -16,6 +16,8 @@ _BAND_NAMES: dict = {
     "I": ("I",),
 }
 
+_CHANNELS_TO_MODE: dict = {1: "L", 2: "LA", 3: "RGB", 4: "RGBA"}
+
 
 class Image:
     """
@@ -84,6 +86,72 @@ class Image:
             New Image instance
         """
         rust_image = RustImage.new(mode, size, color)
+        return cls(rust_image)
+
+    @classmethod
+    def fromarray(cls, obj, mode: Optional[str] = None) -> "Image":
+        """
+        Create an image from an object exporting the array interface
+            (e.g. a NumPy array).
+
+        The pixel data is copied; later changes to the array do not
+        affect the image.
+
+        Args:
+            obj: An object with an ``__array_interface__`` attribute and a
+                ``tobytes()`` method (such as a NumPy array), dtype uint8,
+                shape (H, W) or (H, W, 1) for L, (H, W, 2) for LA,
+                (H, W, 3) for RGB, or (H, W, 4) for RGBA. Non-contiguous
+                arrays are supported.
+            mode: Optional mode. It must match the mode implied by the
+                array's shape; it is accepted for Pillow compatibility.
+
+        Returns:
+            New Image instance
+        """
+        try:
+            interface = obj.__array_interface__
+        except AttributeError as e:
+            raise TypeError(
+                "fromarray() expects an object exposing __array_interface__ (e.g. a NumPy array)"
+            ) from e
+        if not callable(getattr(obj, "tobytes", None)):
+            raise TypeError("fromarray() expects an object with a tobytes() method")
+
+        shape = interface["shape"]
+        typestr = interface["typestr"]
+
+        if typestr != "|u1":
+            raise TypeError(
+                f"fromarray() currently only supports uint8 data, got dtype '{typestr}'"
+            )
+
+        if len(shape) == 2:
+            height, width = shape
+            inferred_mode = "L"
+        elif len(shape) == 3:
+            height, width, channels = shape
+            inferred_mode = _CHANNELS_TO_MODE.get(channels)
+            if inferred_mode is None:
+                raise ValueError(
+                    f"Unsupported number of channels: {channels} (expected 1 to 4)"
+                )
+        else:
+            raise ValueError(f"Expected a 2D or 3D array, got {len(shape)}D")
+
+        if height == 0 or width == 0:
+            raise ValueError(
+                f"Image dimensions must be greater than 0, got shape {shape}"
+            )
+
+        if mode is not None and mode != inferred_mode:
+            raise ValueError(
+                f"mode '{mode}' does not match array shape {shape} (implies '{inferred_mode}')"
+            )
+
+        # tobytes() returns C-ordered bytes, so strided views are handled correctly.
+        rust_image = RustImage.from_bytes(obj.tobytes(), width, height, inferred_mode)
+
         return cls(rust_image)
 
     def save(

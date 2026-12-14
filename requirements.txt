@@ -1,2 +1,3 @@
 pytest==8.3.5
+numpy
 maturin==1.11.5
