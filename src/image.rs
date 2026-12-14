@@ -180,6 +180,71 @@ impl PyImage {
         }
     }
 
+    #[classmethod]
+    #[pyo3(signature= (data, width, height, mode))]
+    fn from_bytes(
+        _cls: &Bound<'_, PyType>,
+        data: &[u8],
+        width: u32,
+        height: u32,
+        mode: &str,
+    ) -> PyResult<Self> {
+        if width == 0 || height == 0 {
+            return Err(PuhuError::InvalidOperation(
+                "Image dimensions must be greater than 0".to_string(),
+            )
+            .into());
+        }
+        type Builder = fn(u32, u32, Vec<u8>) -> Option<DynamicImage>;
+        let (channels, build): (usize, Builder) = match mode {
+            "L" => (1, |w, h, v| {
+                image::GrayImage::from_raw(w, h, v).map(DynamicImage::ImageLuma8)
+            }),
+            "LA" => (2, |w, h, v| {
+                image::GrayAlphaImage::from_raw(w, h, v).map(DynamicImage::ImageLumaA8)
+            }),
+            "RGB" => (3, |w, h, v| {
+                image::RgbImage::from_raw(w, h, v).map(DynamicImage::ImageRgb8)
+            }),
+            "RGBA" => (4, |w, h, v| {
+                image::RgbaImage::from_raw(w, h, v).map(DynamicImage::ImageRgba8)
+            }),
+            _ => {
+                return Err(PuhuError::InvalidOperation(format!(
+                    "Unsupported image mode: '{}'. Supported modes: L, LA, RGB, RGBA",
+                    mode
+                ))
+                .into());
+            }
+        };
+
+        let (wu, hu) = (width as usize, height as usize);
+
+        let expected_length = wu
+            .checked_mul(hu)
+            .and_then(|n| n.checked_mul(channels))
+            .ok_or_else(|| PuhuError::InvalidOperation("Image dimensions too large".to_string()))?;
+
+        if expected_length != data.len() {
+            return Err(PuhuError::InvalidOperation(format!(
+                "Expected {} bytes for {}x{} {} image, got {}",
+                expected_length,
+                width,
+                height,
+                mode,
+                data.len()
+            ))
+            .into());
+        }
+
+        let image = build(width, height, data.to_vec()).expect("buffer length already validated");
+
+        Ok(PyImage {
+            lazy_image: LazyImage::Loaded(image),
+            format: None,
+        })
+    }
+
     #[pyo3(signature = (path_or_buffer, format=None))]
     fn save(&mut self, path_or_buffer: &Bound<'_, PyAny>, format: Option<String>) -> PyResult<()> {
         if let Ok(path) = path_or_buffer.extract::<String>() {

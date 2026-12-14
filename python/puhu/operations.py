@@ -52,6 +52,22 @@ def new(
     return Image.new(mode, size, color)
 
 
+def fromarray(obj, mode: Optional[str] = None) -> Image:
+    """
+    Create an image from an object exporting the array interface
+    (e.g. a NumPy array). See ``Image.fromarray`` for details.
+
+    Args:
+        obj: uint8 array of shape (H, W), (H, W, 1), (H, W, 2),
+            (H, W, 3) or (H, W, 4)
+        mode: Optional mode; must match the mode implied by the shape
+
+    Returns:
+        New Image instance
+    """
+    return Image.fromarray(obj, mode)
+
+
 def save(
     image: Image, fp: Union[str, Path], format: Optional[str] = None, **options
 ) -> None:
